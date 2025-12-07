@@ -1,0 +1,230 @@
+#include <iostream>
+#include <fstream>
+#include <iomanip>
+#include <string>
+#include <Windows.h>
+
+using namespace std;
+
+enum Speciality
+{
+    KN,
+    IF,
+    ME,
+    FI,
+    TN
+};
+
+// об’єднання для третьої оцінки
+union ThirdMark
+{
+    int programming;
+    int numerical_methods;
+    int pedagogy;
+};
+
+// структура студента
+struct Student
+{
+    char surname[20];
+    int course;
+    Speciality spec;
+    int physics;
+    int math;
+    ThirdMark third;
+};
+
+// прототипи
+void createFile(const char* filename);
+void printTable(const char* filename);
+bool isExcellentStudent(const Student& st);
+int countExcellent(const char* filename);
+double percentPhysics5(const char* filename);
+
+// функція створення файлу
+void createFile(const char* filename)
+{
+    ofstream fout(filename, ios::binary);
+    if (!fout)
+    {
+        cout << "Помилка створення файлу!\n";
+        return;
+    }
+
+    int n;
+    cout << "Введіть кількість студентів: ";
+    cin >> n;
+
+    for (int i = 0; i < n; i++)
+    {
+        Student s;
+        int specChoice;
+
+        cout << "\nСтудент #" << i + 1 << "\n";
+        cout << "Прізвище: ";
+        cin >> s.surname;
+        cout << "Курс: ";
+        cin >> s.course;
+
+        cout << "Спеціальність (0-KN, 1-IF, 2-ME, 3-FI, 4-TN): ";
+        cin >> specChoice;
+        s.spec = (Speciality)specChoice;
+
+        cout << "Оцінка з фізики: ";
+        cin >> s.physics;
+        cout << "Оцінка з математики: ";
+        cin >> s.math;
+
+        if (s.spec == KN) {
+            cout << "Оцінка з програмування: ";
+            cin >> s.third.programming;
+        }
+        else if (s.spec == IF) {
+            cout << "Оцінка з чисельних методів: ";
+            cin >> s.third.numerical_methods;
+        }
+        else {
+            cout << "Оцінка з педагогіки: ";
+            cin >> s.third.pedagogy;
+        }
+
+        fout.write((char*)&s, sizeof(Student));
+    }
+
+    fout.close();
+}
+
+// функція виводу таблиці
+string getSpecShortName(Speciality s)
+{
+    switch (s)
+    {
+    case KN: return "KN";
+    case IF: return "IF";
+    case ME: return "ME";
+    case FI: return "FI";
+    case TN: return "TN";
+    }
+    return "";
+}
+
+void printTable(const char* filename)
+{
+    ifstream fin(filename, ios::binary);
+    if (!fin)
+    {
+        cout << "Помилка відкриття файлу!\n";
+        return;
+    }
+
+    cout << "\n============================== ТАБЛИЦЯ СТУДЕНТІВ =============================\n";
+    cout << left << setw(5) << "№"
+        << setw(15) << "Прізвище"
+        << setw(7) << "Курс"
+        << setw(5) << "Спец"
+        << setw(8) << "Фізика"
+        << setw(10) << "Матем."
+        << setw(12) << "Прогр."
+        << setw(12) << "Чис.Мет."
+        << setw(12) << "Пед." << endl;
+
+    cout << string(78, '-') << endl;
+
+    Student s;
+    int index = 1;
+
+    while (fin.read((char*)&s, sizeof(Student)))
+    {
+        cout << left << setw(5) << index++
+            << setw(15) << s.surname
+            << setw(7) << s.course
+            << setw(5) << getSpecShortName(s.spec)
+            << setw(8) << s.physics
+            << setw(10) << s.math;
+
+        // три стовпчики, тільки один заповнений
+        if (s.spec == KN)
+            cout << setw(12) << s.third.programming << setw(12) << "-" << setw(12) << "-";
+        else if (s.spec == IF)
+            cout << setw(12) << "-" << setw(12) << s.third.numerical_methods << setw(12) << "-";
+        else
+            cout << setw(12) << "-" << setw(12) << "-" << setw(12) << s.third.pedagogy;
+
+        cout << endl;
+    }
+
+    fin.close();
+}
+
+// чи студент відмінник?
+bool isExcellentStudent(const Student& s)
+{
+    if (s.physics == 5 && s.math == 5)
+    {
+        if (s.spec == KN && s.third.programming == 5) return true;
+        if (s.spec == IF && s.third.numerical_methods == 5) return true;
+        if (s.spec != KN && s.spec != IF && s.third.pedagogy == 5) return true;
+    }
+    return false;
+}
+
+// порахувати відмінників
+int countExcellent(const char* filename)
+{
+    ifstream fin(filename, ios::binary);
+    if (!fin) return 0;
+
+    Student s;
+    int count = 0;
+
+    while (fin.read((char*)&s, sizeof(Student)))
+    {
+        if (isExcellentStudent(s))
+            count++;
+    }
+
+    fin.close();
+    return count;
+}
+
+// процент студентів з фізики на "5"
+double percentPhysics5(const char* filename)
+{
+    ifstream fin(filename, ios::binary);
+    if (!fin) return 0;
+
+    Student s;
+    int total = 0, count5 = 0;
+
+    while (fin.read((char*)&s, sizeof(Student)))
+    {
+        total++;
+        if (s.physics == 5)
+            count5++;
+    }
+
+    fin.close();
+    return (total == 0 ? 0 : (double)count5 / total * 100.0);
+}
+
+
+int main()
+{
+    SetConsoleOutputCP(1251);
+    SetConsoleCP(1251);
+
+    string filename;
+    cout << "Введіть ім'я файлу: ";
+    cin >> filename;
+
+    createFile(filename.c_str());
+    printTable(filename.c_str());
+
+    int excellent = countExcellent(filename.c_str());
+    double percent = percentPhysics5(filename.c_str());
+
+    cout << "\nКількість відмінників: " << excellent << endl;
+    cout << "Процент студентів з оцінкою 5 з фізики: " << percent << "%\n";
+
+    return 0;
+}
